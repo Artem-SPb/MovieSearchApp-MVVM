@@ -23,7 +23,7 @@
 ## 📱 Project Preview
 
 <div align="center">
-  <img src="https://repository-images.githubusercontent.com/1236464495/30e1cc9d-c276-4ca3-ba5d-2e210d400ce1" alt="MovieSearchApp MVVM Preview" width="680"/>
+  <img src="https://repository-images.githubusercontent.com/1317024747/6e7ba030-ab5b-4377-a5a5-546902d4e751" alt="MovieSearchApp MVVM Preview" width="680"/>
   <br/>
   <i>* An interactive panel displays in real-time how the request travels through the UI ➔ ViewModel ➔ Domain ➔ Data layers</i>
 </div>
