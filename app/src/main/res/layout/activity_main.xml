@@ -116,6 +116,26 @@
                     android:textSize="10sp" />
 
                 <TextView
+                    android:id="@+id/pillViewModel"
+                    android:layout_width="0dp"
+                    android:layout_height="26dp"
+                    android:layout_weight="1"
+                    android:background="#313244"
+                    android:gravity="center"
+                    android:text="🧠 VM"
+                    android:textColor="#FFFFFF"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginHorizontal="3dp"
+                    android:text="➔"
+                    android:textColor="#6C7086"
+                    android:textSize="10sp" />
+
+                <TextView
                     android:id="@+id/pillDomain"
                     android:layout_width="0dp"
                     android:layout_height="26dp"

@@ -5,15 +5,15 @@ import android.widget.Button
 import android.widget.ImageView
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
+import androidx.lifecycle.ViewModelProvider
 import com.artspb.moviesearchapp.R
 import com.artspb.moviesearchapp.ui.inspector.ArchitectureFlowMonitor
 import com.artspb.moviesearchapp.ui.inspector.LayerType
 import com.bumptech.glide.Glide
 
-// Экран с подробной информацией о выбранном фильме на слое UI.
-// По аналогии с уроком курса, этот экран принимает чистые данные из модели Domain через Intent,
-// не вникая в сетевые подробности.
 class PosterActivity : AppCompatActivity() {
+
+    private lateinit var viewModel: PosterViewModel
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -34,18 +34,21 @@ class PosterActivity : AppCompatActivity() {
         tvTypeBadge.text = type.uppercase()
         tvYear.text = year
 
-        // Загружаю постер крупным планом с помощью библиотеки Glide
-        Glide.with(this)
-            .load(image)
-            .centerCrop()
-            .into(posterImage)
+        viewModel = ViewModelProvider(this, PosterViewModel.getFactory(image))[PosterViewModel::class.java]
 
-        ArchitectureFlowMonitor.logStep(
-            layer = LayerType.UI,
-            title = "Отображение PosterActivity",
-            details = "Переход на экран постера. Данные отображены из бизнес-модели Domain",
-            payloadPreview = "Movie(title='$title', type='$type', year='$year')"
-        )
+        viewModel.observeUrl().observe(this) { url ->
+            ArchitectureFlowMonitor.logStep(
+                layer = LayerType.UI,
+                title = "PosterActivity: отображение постера",
+                details = "Получен URL из PosterViewModel (LiveData)",
+                payloadPreview = "url = $url"
+            )
+
+            Glide.with(this)
+                .load(url)
+                .centerCrop()
+                .into(posterImage)
+        }
 
         btnBack.setOnClickListener {
             finish()

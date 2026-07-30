@@ -3,17 +3,18 @@ package com.artspb.moviesearchapp.ui.movies
 import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
+import android.text.Editable
+import android.text.TextWatcher
 import android.view.View
 import android.widget.Button
 import android.widget.EditText
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
+import androidx.lifecycle.ViewModelProvider
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
-import com.artspb.moviesearchapp.Creator
 import com.artspb.moviesearchapp.R
-import com.artspb.moviesearchapp.domain.api.MoviesInteractor
 import com.artspb.moviesearchapp.domain.models.Movie
 import com.artspb.moviesearchapp.ui.inspector.ArchitectureBottomSheetDialog
 import com.artspb.moviesearchapp.ui.inspector.ArchitectureFlowMonitor
@@ -21,10 +22,6 @@ import com.artspb.moviesearchapp.ui.inspector.FlowStep
 import com.artspb.moviesearchapp.ui.inspector.LayerType
 import com.artspb.moviesearchapp.ui.poster.PosterActivity
 
-// Моя главная Activity, отвечающая за отображение UI.
-// После рефакторинга по Clean Architecture она освобождена от всей сетевой логики Retrofit и Gson.
-// Теперь она общается с бизнес-логикой исключительно через чистый интерфейс MoviesInteractor,
-// полученный от нашего локатора зависимостей Creator.
 class MoviesActivity : AppCompatActivity(), ArchitectureFlowMonitor.FlowStepListener {
 
     private lateinit var searchButton: Button
@@ -32,11 +29,11 @@ class MoviesActivity : AppCompatActivity(), ArchitectureFlowMonitor.FlowStepList
     private lateinit var placeholderMessage: TextView
     private lateinit var moviesList: RecyclerView
 
-    // Элементы интерактивной HUD-панели (Вау-эффект для портфолио)
     private lateinit var hudFlowCard: View
     private lateinit var btnOpenFlowLog: Button
     private lateinit var tvHudStatus: TextView
     private lateinit var pillUi: TextView
+    private lateinit var pillViewModel: TextView
     private lateinit var pillDomain: TextView
     private lateinit var pillData: TextView
     private lateinit var pillMapping: TextView
@@ -44,13 +41,16 @@ class MoviesActivity : AppCompatActivity(), ArchitectureFlowMonitor.FlowStepList
     private val movies = ArrayList<Movie>()
     private val adapter = MoviesAdapter()
 
+    private lateinit var viewModel: MoviesViewModel
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
-        title = "Поиск фильмов (Clean Architecture)"
+        title = "Поиск фильмов (MVVM)"
 
-        // Привязываю переменные к элементам из XML-разметки
+        viewModel = ViewModelProvider(this, MoviesViewModel.getFactory())[MoviesViewModel::class.java]
+
         placeholderMessage = findViewById(R.id.placeholderMessage)
         searchButton = findViewById(R.id.searchButton)
         queryInput = findViewById(R.id.queryInput)
@@ -60,16 +60,15 @@ class MoviesActivity : AppCompatActivity(), ArchitectureFlowMonitor.FlowStepList
         btnOpenFlowLog = findViewById(R.id.btnOpenFlowLog)
         tvHudStatus = findViewById(R.id.tvHudStatus)
         pillUi = findViewById(R.id.pillUi)
+        pillViewModel = findViewById(R.id.pillViewModel)
         pillDomain = findViewById(R.id.pillDomain)
         pillData = findViewById(R.id.pillData)
         pillMapping = findViewById(R.id.pillMapping)
 
-        // Настраиваю список фильмов
         adapter.movies = movies
         moviesList.layoutManager = LinearLayoutManager(this, LinearLayoutManager.VERTICAL, false)
         moviesList.adapter = adapter
 
-        // При нажатии на фильм перехожу на экран с постером (PosterActivity), передавая данные из чистой модели Movie
         adapter.onMovieClick = { movie ->
             ArchitectureFlowMonitor.logStep(
                 layer = LayerType.UI,
@@ -87,60 +86,83 @@ class MoviesActivity : AppCompatActivity(), ArchitectureFlowMonitor.FlowStepList
             startActivity(intent)
         }
 
-        // Сразу при запуске показываю подсказку (Empty State)
-        showMessage("Введите название фильма на английском\n(например: Inception, Matrix, Batman)", "")
-
         val openLogAction = View.OnClickListener {
             ArchitectureBottomSheetDialog().show(supportFragmentManager, ArchitectureBottomSheetDialog.TAG)
         }
         btnOpenFlowLog.setOnClickListener(openLogAction)
         hudFlowCard.setOnClickListener(openLogAction)
 
-        // Логика нажатия кнопки поиска
-        searchButton.setOnClickListener {
-            val query = queryInput.text.toString().trim()
+        queryInput.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(p0: CharSequence?, p1: Int, p2: Int, p3: Int) {}
 
-            if (query.isNotEmpty()) {
-                ArchitectureFlowMonitor.clearHistory()
-                resetHudPills()
+            override fun onTextChanged(p0: CharSequence?, p1: Int, p2: Int, p3: Int) {
+                if (p0 != null && p0.toString().isNotEmpty()) {
+                    ArchitectureFlowMonitor.clearHistory()
+                    resetHudPills()
+                    
+                    ArchitectureFlowMonitor.logStep(
+                        layer = LayerType.UI,
+                        title = "Ввод текста в EditText",
+                        details = "UI-слой передает строку запроса во ViewModel для debounce",
+                        payloadPreview = "query = '${p0}'"
+                    )
+                    
+                    viewModel.searchDebounce(p0.toString())
+                }
+            }
 
-                ArchitectureFlowMonitor.logStep(
-                    layer = LayerType.UI,
-                    title = "MoviesActivity.searchButton.onClick()",
-                    details = "Инициация поиска в UI слое. Вызов Creator.provideMoviesInteractor().searchMovies()",
-                    payloadPreview = "query = '$query'"
-                )
+            override fun afterTextChanged(p0: Editable?) {}
+        })
+        
+        searchButton.visibility = View.GONE // Кнопка больше не нужна, так как поиск автоматический (debounce)
 
-                // Получаю Interactor через Creator и выполняю поиск.
-                // ВАЖНО: Никаких сетевых деталей здесь нет, UI-слой просто ждет список чистых моделей в коллбеке.
-                Creator.provideMoviesInteractor().searchMovies(query, object : MoviesInteractor.MoviesConsumer {
-                    override fun consume(foundMovies: List<Movie>) {
-                        // Так как сетевой запрос выполнялся в фоновом потоке Interactor-а,
-                        // обязательно переключаюсь на главный поток (runOnUiThread) для обновления UI!
-                        runOnUiThread {
-                            ArchitectureFlowMonitor.logStep(
-                                layer = LayerType.UI,
-                                title = "MoviesActivity: обновление списка",
-                                details = "Данные получены в UI через MoviesConsumer на потоке ${Thread.currentThread().name}",
-                                payloadPreview = "Отрисовка карточек: ${foundMovies.size}"
-                            )
+        viewModel.observeState().observe(this) { state ->
+            render(state)
+        }
 
-                            if (foundMovies.isNotEmpty()) {
-                                movies.clear()
-                                movies.addAll(foundMovies)
-                                adapter.notifyDataSetChanged()
-                                showMessage("", "")
-                            } else {
-                                showMessage("Ничего не найдено", "")
-                            }
-                        }
-                    }
-                })
+        viewModel.observeShowToast().observe(this) { toastMessage ->
+            if (toastMessage != null) {
+                Toast.makeText(applicationContext, toastMessage, Toast.LENGTH_LONG).show()
             }
         }
 
-        // Подписываюсь на события монитора слоев, чтобы оживлять HUD при демонстрации в портфолио
         ArchitectureFlowMonitor.addListener(this)
+    }
+
+    private fun render(state: MoviesState) {
+        ArchitectureFlowMonitor.logStep(
+            layer = LayerType.UI,
+            title = "MoviesActivity.render()",
+            details = "UI-слой получил новое состояние экрана от LiveData",
+            payloadPreview = "State: ${state::class.java.simpleName}"
+        )
+        
+        when (state) {
+            is MoviesState.Loading -> {
+                placeholderMessage.visibility = View.VISIBLE
+                placeholderMessage.text = "Загрузка..."
+                movies.clear()
+                adapter.notifyDataSetChanged()
+            }
+            is MoviesState.Content -> {
+                placeholderMessage.visibility = View.GONE
+                movies.clear()
+                movies.addAll(state.movies)
+                adapter.notifyDataSetChanged()
+            }
+            is MoviesState.Error -> {
+                placeholderMessage.visibility = View.VISIBLE
+                placeholderMessage.text = state.errorMessage
+                movies.clear()
+                adapter.notifyDataSetChanged()
+            }
+            is MoviesState.Empty -> {
+                placeholderMessage.visibility = View.VISIBLE
+                placeholderMessage.text = state.message
+                movies.clear()
+                adapter.notifyDataSetChanged()
+            }
+        }
     }
 
     override fun onDestroy() {
@@ -155,6 +177,7 @@ class MoviesActivity : AppCompatActivity(), ArchitectureFlowMonitor.FlowStepList
 
             when (step.layer) {
                 LayerType.UI -> pillUi.setBackgroundColor(Color.parseColor(LayerType.UI.colorHex))
+                LayerType.VIEW_MODEL -> pillViewModel.setBackgroundColor(Color.parseColor(LayerType.VIEW_MODEL.colorHex))
                 LayerType.DOMAIN -> pillDomain.setBackgroundColor(Color.parseColor(LayerType.DOMAIN.colorHex))
                 LayerType.DATA -> pillData.setBackgroundColor(Color.parseColor(LayerType.DATA.colorHex))
                 LayerType.MAPPING -> pillMapping.setBackgroundColor(Color.parseColor(LayerType.MAPPING.colorHex))
@@ -173,26 +196,9 @@ class MoviesActivity : AppCompatActivity(), ArchitectureFlowMonitor.FlowStepList
     private fun resetHudPills() {
         val dimColor = Color.parseColor("#313244")
         pillUi.setBackgroundColor(dimColor)
+        pillViewModel.setBackgroundColor(dimColor)
         pillDomain.setBackgroundColor(dimColor)
         pillData.setBackgroundColor(dimColor)
         pillMapping.setBackgroundColor(dimColor)
-    }
-
-    /**
-     * Моя функция-помощник: показывает сообщение на экране, очищает список при ошибке и выводит Toast.
-     */
-    private fun showMessage(text: String, additionalMessage: String) {
-        if (text.isNotEmpty()) {
-            placeholderMessage.visibility = View.VISIBLE
-            placeholderMessage.text = text
-            movies.clear()
-            adapter.notifyDataSetChanged()
-
-            if (additionalMessage.isNotEmpty()) {
-                Toast.makeText(applicationContext, additionalMessage, Toast.LENGTH_LONG).show()
-            }
-        } else {
-            placeholderMessage.visibility = View.GONE
-        }
     }
 }
