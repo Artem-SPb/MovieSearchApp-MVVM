@@ -5,8 +5,10 @@ import com.artspb.moviesearchapp.data.dto.MoviesSearchRequest
 import com.artspb.moviesearchapp.data.dto.Response
 import com.artspb.moviesearchapp.ui.inspector.ArchitectureFlowMonitor
 import com.artspb.moviesearchapp.ui.inspector.LayerType
+import okhttp3.OkHttpClient
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
+import java.util.concurrent.TimeUnit
 
 // Моя реализация сетевого клиента на основе Retrofit.
 // Живет в слое Data. Именно здесь инкапсулированы все детали подключения к https://www.omdbapi.com,
@@ -16,9 +18,15 @@ class RetrofitNetworkClient : NetworkClient {
     // Ссылка на сервер OMDb. Использую https, так как Android блокирует незащищенный трафик.
     private val imdbBaseUrl = "https://www.omdbapi.com"
 
+    private val okHttpClient = OkHttpClient.Builder()
+        .connectTimeout(5, TimeUnit.SECONDS)
+        .readTimeout(5, TimeUnit.SECONDS)
+        .build()
+
     // Инициализирую Retrofit. Добавляю конвертер Gson, чтобы он превращал JSON в объекты DTO.
     private val retrofit = Retrofit.Builder()
         .baseUrl(imdbBaseUrl)
+        .client(okHttpClient)
         .addConverterFactory(GsonConverterFactory.create())
         .build()
 
