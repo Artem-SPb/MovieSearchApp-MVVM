@@ -26,8 +26,8 @@ class PosterViewModel(private val posterUrl: String) : ViewModel() {
         ArchitectureFlowMonitor.logStep(
             layer = LayerType.VIEW_MODEL,
             title = "PosterViewModel.init",
-            description = "Инициализация PosterViewModel и сохранение URL в LiveData",
-            payload = "posterUrl = $posterUrl"
+            details = "Инициализация PosterViewModel и сохранение URL в LiveData",
+            payloadPreview = "posterUrl = $posterUrl"
         )
     }
 }

@@ -1,3 +1,5 @@
 <resources>
     <string name="app_name">MovieSearchApp</string>
+    <string name="something_went_wrong">Что-то пошло не так. Проверьте подключение к интернету.</string>
+    <string name="nothing_found">Ничего не найдено</string>
 </resources>

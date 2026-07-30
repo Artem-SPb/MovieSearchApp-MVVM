@@ -1,25 +1,24 @@
 package com.artspb.moviesearchapp.ui.movies
 
-import android.content.Context
+import android.app.Application
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
-import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.artspb.moviesearchapp.Creator
-import com.artspb.moviesearchapp.MoviesApplication
 import com.artspb.moviesearchapp.R
 import com.artspb.moviesearchapp.domain.api.MoviesInteractor
 import com.artspb.moviesearchapp.domain.models.Movie
 import com.artspb.moviesearchapp.ui.inspector.ArchitectureFlowMonitor
 import com.artspb.moviesearchapp.ui.inspector.LayerType
 
-class MoviesViewModel(private val context: Context): ViewModel() {
+class MoviesViewModel(application: Application): AndroidViewModel(application) {
 
     companion object {
         private const val SEARCH_DEBOUNCE_DELAY = 2000L
@@ -27,13 +26,13 @@ class MoviesViewModel(private val context: Context): ViewModel() {
 
         fun getFactory(): ViewModelProvider.Factory = viewModelFactory {
             initializer {
-                val app = (this[APPLICATION_KEY] as MoviesApplication)
+                val app = this[APPLICATION_KEY] as Application
                 MoviesViewModel(app)
             }
         }
     }
 
-    private val moviesInteractor = Creator.provideMoviesInteractor(context)
+    private val moviesInteractor = Creator.provideMoviesInteractor()
 
     private val stateLiveData = MutableLiveData<MoviesState>()
     fun observeState(): LiveData<MoviesState> = stateLiveData
@@ -56,8 +55,8 @@ class MoviesViewModel(private val context: Context): ViewModel() {
         ArchitectureFlowMonitor.logStep(
             layer = LayerType.VIEW_MODEL,
             title = "MoviesViewModel.searchDebounce()",
-            description = "Отложенный запуск поиска с использованием debounce",
-            payload = "query = '$changedText'"
+            details = "Отложенный запуск поиска с использованием debounce",
+            payloadPreview = "query = '$changedText'"
         )
 
         val searchRunnable = Runnable { searchRequest(changedText) }
@@ -76,50 +75,37 @@ class MoviesViewModel(private val context: Context): ViewModel() {
             ArchitectureFlowMonitor.logStep(
                 layer = LayerType.VIEW_MODEL,
                 title = "MoviesViewModel.searchRequest()",
-                description = "Изменение LiveData состояния на Loading и запрос в Interactor",
-                payload = "renderState(MoviesState.Loading)"
+                details = "Изменение LiveData состояния на Loading и запрос в Interactor",
+                payloadPreview = "renderState(MoviesState.Loading)"
             )
 
             renderState(MoviesState.Loading)
 
             moviesInteractor.searchMovies(newSearchText, object : MoviesInteractor.MoviesConsumer {
-                override fun consume(foundMovies: List<Movie>?, errorMessage: String?) {
+                override fun consume(foundMovies: List<Movie>) {
                     handler.post {
                         val movies = mutableListOf<Movie>()
-                        if (foundMovies != null) {
-                            movies.addAll(foundMovies)
-                        }
+                        movies.addAll(foundMovies)
 
                         ArchitectureFlowMonitor.logStep(
                             layer = LayerType.VIEW_MODEL,
                             title = "MoviesViewModel (Callback received)",
-                            description = "Получен ответ от Interactor, обновление LiveData",
-                            payload = "movies.size = ${movies.size}, error = $errorMessage"
+                            details = "Получен ответ от Interactor, обновление LiveData",
+                            payloadPreview = "movies.size = ${movies.size}"
                         )
 
-                        when {
-                            errorMessage != null -> {
-                                renderState(
-                                    MoviesState.Error(
-                                        errorMessage = context.getString(R.string.something_went_wrong)
-                                    )
+                        if (movies.isEmpty()) {
+                            renderState(
+                                MoviesState.Empty(
+                                    message = getApplication<Application>().getString(R.string.nothing_found)
                                 )
-                                showToast.postValue(errorMessage)
-                            }
-                            movies.isEmpty() -> {
-                                renderState(
-                                    MoviesState.Empty(
-                                        message = context.getString(R.string.nothing_found)
-                                    )
+                            )
+                        } else {
+                            renderState(
+                                MoviesState.Content(
+                                    movies = movies
                                 )
-                            }
-                            else -> {
-                                renderState(
-                                    MoviesState.Content(
-                                        movies = movies
-                                    )
-                                )
-                            }
+                            )
                         }
                     }
                 }
