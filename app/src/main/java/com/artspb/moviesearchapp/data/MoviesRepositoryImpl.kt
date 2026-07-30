@@ -17,8 +17,8 @@ class MoviesRepositoryImpl(private val networkClient: NetworkClient) : MoviesRep
     override fun searchMovies(expression: String): List<Movie> {
         // Обращаюсь к сетевому клиенту через интерфейс, передавая DTO запроса.
         val response = networkClient.doRequest(MoviesSearchRequest(expression))
-        if (response.resultCode == 200) {
-            val dtoResponse = response as MoviesSearchResponse
+        if (response.resultCode == 200 && response is MoviesSearchResponse) {
+            val dtoResponse = response
             
             ArchitectureFlowMonitor.logStep(
                 layer = LayerType.MAPPING,

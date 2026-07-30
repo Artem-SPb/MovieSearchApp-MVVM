@@ -61,11 +61,10 @@ class MoviesViewModel(application: Application): AndroidViewModel(application) {
 
         val searchRunnable = Runnable { searchRequest(changedText) }
 
-        val postTime = SystemClock.uptimeMillis() + SEARCH_DEBOUNCE_DELAY
-        handler.postAtTime(
+        handler.postDelayed(
             searchRunnable,
             SEARCH_REQUEST_TOKEN,
-            postTime
+            SEARCH_DEBOUNCE_DELAY
         )
     }
 

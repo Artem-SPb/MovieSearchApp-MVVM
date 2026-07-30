@@ -40,7 +40,7 @@ class RetrofitNetworkClient : NetworkClient {
                 // я вызываю execute() для синхронного выполнения запроса, так как метод doRequest() вызывается 
                 // из фонового потока, созданного в Interactor!
                 val resp = imdbService.findMovie(BuildConfig.OMDB_API_KEY, dto.expression).execute()
-                val body = resp.body() ?: Response()
+                val body = resp.body() ?: return Response().apply { resultCode = 500 }
 
                 ArchitectureFlowMonitor.logStep(
                     layer = LayerType.DATA,
