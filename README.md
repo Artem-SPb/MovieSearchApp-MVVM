@@ -23,7 +23,7 @@
 ## 📱 Превью проекта
 
 <div align="center">
-  <img src="https://opengraph.githubassets.com/1/Artem-SPb/MovieSearchApp-MVVM" alt="MovieSearchApp MVVM Preview" width="680"/>
+  <img src="screenshots/preview.jpg" alt="MovieSearchApp MVVM Preview" width="680"/>
   <br/>
   <i>* Интерактивная панель в реальном времени показывает, как запрос проходит через слои UI ➔ ViewModel ➔ Domain ➔ Data</i>
 </div>
